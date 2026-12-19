@@ -1,15 +1,14 @@
+import torch
 import flappy_bird_gymnasium
 import gymnasium
 
+device = "cuda" if torch.cuda.is_available() else "cpu"
 class Agent:
-    def __init__(self):
+    def __init__(self, render=False):
         #This initializes the environment
-        self.env = gymnasium.make("FlappyBird-v0", render_mode="human", use_lidar=False)
+        self.env = gymnasium.make("FlappyBird-v0", render_mode="human", use_lidar=render)
 
-    def run(self, is_training=True, render=False):
-        if render:
-            self.env.use_lidar = True
-        
+    def run(self, is_training=True):
         #This resets the environment for a fresh start
         obs, _ = self.env.reset()
 
