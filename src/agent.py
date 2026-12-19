@@ -1,15 +1,25 @@
 import torch
+import yaml
 import itertools
 import gymnasium
 from dqn import DQN
 import flappy_bird_gymnasium
-from experience_replay import Replaymemory
+from experience_replay import ReplayMemory
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 class Agent:
-    def __init__(self, render=False):
+    def __init__(self, hyperparameter_set, render=False):
         #This initializes the environment
         self.env = gymnasium.make("FlappyBird-v0", render_mode="human", use_lidar=render)
+        with open('hyperparameters.yml', 'r') as file:
+            all_hyperparameter_sets = yaml.safe_load(file)
+            hyperparameters = all_hyperparameter_sets[hyperparameter_set]
+
+        self.replay_memory_size = hyperparameters['replay_memory_size']
+        self.mini_batch_size = hyperparameters['mini_batch_size']
+        self.epsilon_init = hyperparameters['epsilon_init']
+        self.epsilon_decay = hyperparameters['epsilon_decay']
+        self.epsilon_min = hyperparameters['epsilon_min']
 
     def run(self, is_training=True):
         num_of_states = self.env.observation_space.shape[0]
@@ -20,7 +30,7 @@ class Agent:
         # This creates a replay memory to store experiences 
         # for training the agent.
         if is_training:
-            replay_memory = Replaymemory(10000)
+            replay_memory = ReplayMemory(self.replay_memory_size)
 
         for episode in itertools.count():
             #This resets the environment for a fresh start
