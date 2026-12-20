@@ -121,22 +121,51 @@ class Agent:
         # Since the agent trains indefinitely, there is really no need to close the environment.
         # self.env.close()
 
-        def optimize(self, mini_batch, policy_dqn, target_dqn):
-            for state, action, new_state, reward, terminated in mini_batch:
-                if terminated:
-                    target = reward
-                else:
-                    with torch.no_grad():
-                        target_q = reward + self.discount_factor * target_dqn(new_state).max()
+    def optimize(self, mini_batch, policy_dqn, target_dqn):
+        # Transpose the list of experiences and seperate each element
+        states, actions, new_states, rewards, terminations = zip(*mini_batch)
 
-                current_q = policy_dqn(state)
+        # Stack tensors to create batch tensors
+        # tensor([1, 2, 3]) -> tensor([[1], [2], [3]])
+        states = torch.stack(states)
+        actions = torch.tensor(actions)
+        new_states = torch.stack(new_states)
+        rewards = torch.stack(rewards)
+        terminations = torch.tensor(terminations).float().to(device)
 
-                # Compute the loss for the whole mini-batch
-                loss = self.loss_fn(current_q, target_q)
+        with torch.no_grad():
+            # Compute the target Q-values (expected returns) using the target DQN
+            target_q = rewards + (1-terminations) * self.discount_factor * target_dqn(new_states).max(dim=1)[0]
 
-                # Optimize the policy DQN using backpropagation
-                self.optimizer.zero_grad()
-                loss.backward()
-                self.optimizer.step()
+        # Calculate the current Q-values using the policy DQN
+        current_q = policy_dqn(states).gather(dim=1, index=actions.unsqueeze(dim=1)).squeeze()
+
+        # Compute the loss for the whole mini-batch
+        loss = self.loss_fn(current_q, target_q)
+
+        # Optimize the policy DQN using backpropagation
+        self.optimizer.zero_grad() # Resets gradients to zero before backpropagation to prevent accumulation from previous iterations.
+        loss.backward() # Computes gradients (backpropagation)
+        self.optimizer.step() # Update the nn parameters i.e. weights and biases
+
+        '''
+        # THIS IS AN ALTERNATIVE UNOPTIMIZED VERSION OF THE OPTIMIZE FUNCTION
+        for state, action, new_state, reward, terminated in mini_batch:
+            if terminated:
+                target = reward
+            else:
+                with torch.no_grad():
+                    target_q = reward + self.discount_factor * target_dqn(new_state).max()
+
+            current_q = policy_dqn(state)
+
+            # Compute the loss for the whole mini-batch
+            loss = self.loss_fn(current_q, target_q)
+
+            # Optimize the policy DQN using backpropagation
+            self.optimizer.zero_grad()
+            loss.backward()
+            self.optimizer.step()
+        '''
 
                 
